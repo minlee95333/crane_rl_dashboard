@@ -1,0 +1,10 @@
+ep=15/150 makespan=293.0 reward=284.5 best=268.869 checkpointBest=None updates=60
+ep=30/150 makespan=372.3 reward=267.6 best=263.367 checkpointBest=None updates=120
+ep=45/150 makespan=372.6 reward=275.7 best=258.349 checkpointBest=None updates=180
+ep=60/150 makespan=305.2 reward=285.1 best=258.349 checkpointBest=score=379.087 seen=327.610 val=363.7654 updates=240
+ep=75/150 makespan=294.2 reward=277.0 best=258.349 checkpointBest=score=379.087 seen=327.610 val=363.7654 updates=300
+ep=90/150 makespan=304.4 reward=282.8 best=258.349 checkpointBest=score=379.087 seen=327.610 val=363.7654 updates=360
+ep=105/150 makespan=269.4 reward=296.7 best=258.349 checkpointBest=score=340.078 seen=328.332 val=345.11220000000003 updates=420
+ep=120/150 makespan=299.4 reward=289.0 best=252.901 checkpointBest=score=340.078 seen=328.332 val=345.11220000000003 updates=480
+ep=135/150 makespan=305.1 reward=298.4 best=252.901 checkpointBest=score=340.078 seen=328.332 val=345.11220000000003 updates=540
+ep=150/150 makespan=326.6 reward=288.3 best=252.901 checkpointBest=score=333.747 seen=306.126 val=345.5846 updates=600

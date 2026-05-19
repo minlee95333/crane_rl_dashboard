@@ -1,0 +1,144 @@
+ep=15/150 makespan=277.2 reward=287.8 best=237.607 checkpointBest=None updates=60
+ep=30/150 makespan=293.3 reward=275.0 best=237.607 checkpointBest=None updates=120
+ep=45/150 makespan=291.3 reward=291.2 best=237.607 checkpointBest=None updates=180
+ep=60/150 makespan=389.8 reward=275.0 best=237.607 checkpointBest=score=337.761 seen=323.116 val=344.0376 updates=240
+ep=75/150 makespan=259.4 reward=286.8 best=237.607 checkpointBest=score=337.761 seen=323.116 val=344.0376 updates=300
+ep=90/150 makespan=257.6 reward=282.7 best=237.607 checkpointBest=score=337.761 seen=323.116 val=344.0376 updates=360
+ep=105/150 makespan=268.3 reward=273.3 best=237.607 checkpointBest=score=324.895 seen=306.201 val=332.90680000000003 updates=420
+ep=120/150 makespan=311.3 reward=280.9 best=237.607 checkpointBest=score=324.895 seen=306.201 val=332.90680000000003 updates=480
+ep=135/150 makespan=312.5 reward=287.1 best=237.607 checkpointBest=score=324.895 seen=306.201 val=332.90680000000003 updates=540
+ep=150/150 makespan=401.8 reward=281.9 best=237.607 checkpointBest=score=319.916 seen=315.559 val=321.78279999999995 updates=600
+{
+  "ok": true,
+  "modelPath": "python_mappo/dashboard_runs/restricted_detour_150ep_valaware_split_20260517_054311/pytorch_mappo_model.pt",
+  "resultPath": "python_mappo/dashboard_runs/restricted_detour_150ep_valaware_split_20260517_054311/pytorch_mappo_validation_result.json",
+  "curvePath": "python_mappo/dashboard_runs/restricted_detour_150ep_valaware_split_20260517_054311/learning_curve.csv",
+  "elapsedSec": 230.32183146476746,
+  "trainEpisodes": 150,
+  "selection": {
+    "validationAware": true,
+    "seenStart": 101,
+    "seenCount": 10,
+    "validationStart": 201,
+    "validationCount": 5,
+    "unseenStart": 301,
+    "unseenCount": 10,
+    "evalInterval": 50,
+    "skipFinalEval": true,
+    "representativeSaved": false
+  },
+  "best": {
+    "ep": 1,
+    "seed": 101,
+    "makespan": 237.607,
+    "done": 24,
+    "total": 24,
+    "reward": 283.86450004577637,
+    "soft": 10,
+    "hardExecuted": 0,
+    "hardMask": 3,
+    "restrictedMask": 0,
+    "restrictedExecuted": 0,
+    "restrictedDetourDistance": 2.092089106967016,
+    "move": 171.18334310227846,
+    "travel": 17.118334310227844,
+    "setup": 80.0
+  },
+  "bestCheckpointSeen": {
+    "n": 10,
+    "completeRate": 100.0,
+    "makespan": 315.55870000000004,
+    "makespanSd": 37.47404254961025,
+    "reward": 285.29490370750426,
+    "soft": 3.1,
+    "hardExecuted": 0.0,
+    "hardMask": 14.0,
+    "travel": 18.016962625964524,
+    "setup": 122.0,
+    "move": 180.16962625964524,
+    "restrictedMask": 0.0,
+    "restrictedExecuted": 0.0,
+    "restrictedDetourDistance": 1.7978711924274957,
+    "actualLiftRadius": 15.308093278751192,
+    "actualDangerRadius": 18.0,
+    "ep": 150,
+    "selectionScore": 319.91556999999995,
+    "validation": {
+      "mappo": {
+        "n": 5,
+        "completeRate": 100.0,
+        "makespan": 321.78279999999995,
+        "makespanSd": 55.64095743389037,
+        "reward": 287.387091255188,
+        "soft": 2.6,
+        "hardExecuted": 0.0,
+        "hardMask": 10.8,
+        "travel": 16.043010648905263,
+        "setup": 122.0,
+        "move": 160.43010648905266,
+        "restrictedMask": 0.0,
+        "restrictedExecuted": 0.0,
+        "restrictedDetourDistance": 1.2045604792481357,
+        "actualLiftRadius": 15.324042855814264,
+        "actualDangerRadius": 18.0
+      },
+      "nearest": {
+        "n": 5,
+        "completeRate": 100.0,
+        "makespan": 346.43080000000003,
+        "makespanSd": 73.26139899674315,
+        "reward": 275.12442808151246,
+        "soft": 2.8,
+        "hardExecuted": 0.0,
+        "hardMask": 11.4,
+        "travel": 14.58522829012205,
+        "setup": 152.0,
+        "move": 145.8522829012205,
+        "restrictedMask": 0.0,
+        "restrictedExecuted": 0.0,
+        "restrictedDetourDistance": 1.5777794756390975,
+        "actualLiftRadius": 15.669141281731317,
+        "actualDangerRadius": 18.0
+      },
+      "radiusPriority": {
+        "n": 5,
+        "completeRate": 100.0,
+        "makespan": 346.43080000000003,
+        "makespanSd": 73.26139899674315,
+        "reward": 275.12442808151246,
+        "soft": 2.8,
+        "hardExecuted": 0.0,
+        "hardMask": 11.4,
+        "travel": 14.58522829012205,
+        "setup": 152.0,
+        "move": 145.8522829012205,
+        "restrictedMask": 0.0,
+        "restrictedExecuted": 0.0,
+        "restrictedDetourDistance": 1.5777794756390975,
+        "actualLiftRadius": 15.669141281731317,
+        "actualDangerRadius": 18.0
+      },
+      "random": {
+        "n": 5,
+        "completeRate": 100.0,
+        "makespan": 333.7762,
+        "makespanSd": 49.87422869338433,
+        "reward": 276.5903079032898,
+        "soft": 2.4,
+        "hardExecuted": 0.0,
+        "hardMask": 14.0,
+        "travel": 21.365632002149205,
+        "setup": 146.0,
+        "move": 213.656320021492,
+        "restrictedMask": 0.0,
+        "restrictedExecuted": 0.0,
+        "restrictedDetourDistance": 3.0505784064018786,
+        "actualLiftRadius": 15.47611239111647,
+        "actualDangerRadius": 18.0
+      }
+    },
+    "validationMakespan": 321.78279999999995,
+    "validationNearestMakespan": 346.43080000000003
+  }
+}
+TRAIN_EXIT 0 python_mappo/dashboard_runs/restricted_detour_150ep_valaware_split_20260517_054311

@@ -1,0 +1,60 @@
+# PyTorch MAPPO validation config for Stage-1 multi-crane scheduling
+num_cranes: 3
+num_lifts: 24
+fixed_duration: 25.0
+setup_time: 10.0
+crane_radius: 18.0
+candidate_k: 5
+max_steps: 220
+base_seed: 101
+seed_runs: 10
+train_episodes: 150
+seen_seed_start: 101
+seen_seed_count: 10
+validation_seed_start: 201
+validation_seed_count: 20
+unseen_seed_start: 301
+unseen_seed_count: 30
+
+reward:
+  r_single: 10.0
+  r_all: 100.0
+  r_same: 3.0
+  p_idle: -0.5
+  p_inter_soft: -3.0
+  p_time: -0.1
+  p_move: -0.02
+
+# Multi-type crane framework (scaffold only — not active by default).
+# When you want type-specific reward shaping, define crane_types here and tag
+# each crane with `type: <name>` in the anchor_layout or plan request payload.
+# Untagged cranes fall back to `default_crane_type`. Any key not overridden in
+# `reward` inherits the global `reward` block above. With no crane_types entries
+# (current default), every crane resolves to the global reward — numerically
+# identical to single-type training.
+#
+# default_crane_type: mobile_50t
+# crane_types:
+#   mobile_50t:
+#     reward:
+#       p_move: -0.05      # heavier penalty per move unit (slow rig)
+#       p_inter_soft: -5.0 # stricter clearance
+#   tower:
+#     reward:
+#       p_move: 0.0        # tower cranes don't traverse
+#       r_same: 6.0        # bigger bonus for staying in the same radius slot
+
+mappo:
+  gamma: 0.92
+  gae_lambda: 0.95
+  actor_lr: 0.001
+  critic_lr: 0.002
+  clip_eps: 0.20
+  entropy_coef: 0.01
+  value_coef: 0.5
+  max_grad_norm: 0.5
+  update_epochs: 4
+  minibatch_size: 256
+  hidden_dim: 96
+  eps_start: 0.35
+  eps_end: 0.05

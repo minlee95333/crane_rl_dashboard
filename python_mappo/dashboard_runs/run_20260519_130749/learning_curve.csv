@@ -1,0 +1,2 @@
+ep,seed,makespan,done,total,reward,soft,hardExecuted,hardMask,restrictedMask,restrictedExecuted,restrictedDetourDistance,travel,setup,move
+1,101,314.705,24,24,284.3286895751953,4,0,13,0,0,0.0,10.571040807505893,120.0,105.71040807505894
