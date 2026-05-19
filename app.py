@@ -60,6 +60,65 @@ def _apply_crane_types_to_cfg(cfg: dict, payload: dict):
         cfg['default_crane_type'] = str(default_type)
 
 
+def _apply_restricted_zones_to_cfg(cfg: dict, payload: dict):
+    """Forward optional restricted_zones / restricted_clearance from a train-start
+    payload into cfg so env.reset() picks them up via the top-level scenario branch.
+    Accepts snake_case or camelCase keys. Only writes when the payload supplies a
+    non-empty list — otherwise leaves cfg untouched so unrelated runs aren't affected.
+    Note: when anchor_layout is also present, env prefers anchor.restrictedZones first
+    (see env.py:reset), so writing top-level zones in addition is harmless."""
+    raw_zones = payload.get('restricted_zones')
+    if raw_zones is None:
+        raw_zones = payload.get('restrictedZones')
+    if isinstance(raw_zones, list) and raw_zones:
+        cleaned = []
+        for i, z in enumerate(raw_zones):
+            if not isinstance(z, dict):
+                continue
+            try:
+                x1 = float(z.get('x1', z.get('x', 0)))
+                y1 = float(z.get('y1', z.get('y', 0)))
+                x2 = float(z.get('x2', x1 + float(z.get('w', 0) or 0)))
+                y2 = float(z.get('y2', y1 + float(z.get('h', 0) or 0)))
+            except (TypeError, ValueError):
+                continue
+            cleaned.append({'id': str(z.get('id') or f'RZ{i+1}'), 'type': 'rect',
+                            'x1': min(x1, x2), 'y1': min(y1, y2),
+                            'x2': max(x1, x2), 'y2': max(y1, y2)})
+        if cleaned:
+            cfg['restricted_zones'] = cleaned
+    clearance = payload.get('restricted_clearance')
+    if clearance is None:
+        clearance = payload.get('restrictedClearance')
+    if clearance not in (None, ''):
+        try:
+            cfg['restricted_clearance'] = float(clearance)
+        except (TypeError, ValueError):
+            pass
+    raw_random = payload.get('restricted_random')
+    if raw_random is None:
+        raw_random = payload.get('restrictedRandom')
+    if isinstance(raw_random, dict):
+        block = {}
+        if 'enabled' in raw_random:
+            block['enabled'] = bool(raw_random.get('enabled'))
+        for src_key, dst_key, cast in (
+            ('count_min', 'count_min', int), ('countMin', 'count_min', int),
+            ('count_max', 'count_max', int), ('countMax', 'count_max', int),
+            ('width_min', 'width_min', float), ('widthMin', 'width_min', float),
+            ('width_max', 'width_max', float), ('widthMax', 'width_max', float),
+            ('height_min', 'height_min', float), ('heightMin', 'height_min', float),
+            ('height_max', 'height_max', float), ('heightMax', 'height_max', float),
+        ):
+            if src_key in raw_random and raw_random[src_key] not in (None, ''):
+                try:
+                    block[dst_key] = cast(raw_random[src_key])
+                except (TypeError, ValueError):
+                    continue
+        if block:
+            cfg['restricted_random'] = block
+
+
 def _coerce_crane_types(model_stats: dict):
     """Pull crane type list out of a modelStats dict, handling both new (craneTypes list) and legacy (craneType single string) schemas."""
     if not model_stats:
@@ -231,6 +290,17 @@ def _reader(job_id, proc):
                     job['progress'].append(parsed)
                     job['progressTotal'] = job.get('progressTotal', 0) + 1
                 continue
+            if text.startswith('EPISODE_LAYOUT_JSON: '):
+                # Lightweight per-episode scenario snapshot for the dashboard's live
+                # preview. We only keep the latest one — older layouts are not useful
+                # for an at-a-glance "what is the policy training on right now" view.
+                try:
+                    layout = json.loads(text[len('EPISODE_LAYOUT_JSON: '):])
+                except Exception:
+                    continue
+                with JOBS_LOCK:
+                    job['latestLayout'] = layout
+                continue
             # log is a bounded deque (maxlen=300); append is atomic and the maxlen
             # eviction means we never reassign job['log'], so readers always see a
             # live, consistent reference.
@@ -271,7 +341,9 @@ class Handler(SimpleHTTPRequestHandler):
                 log_snap = list(src['log'])
                 progress_snap = list(src['progress'])
                 progress_total = int(src.get('progressTotal', len(progress_snap)))
+                latest_layout = src.get('latestLayout')
                 job = {k: v for k, v in src.items() if k not in ('log', 'progress')}
+            job['latestLayout'] = latest_layout
             job['logTail'] = log_snap[-80:]
             # Map the client's `since` (absolute lifetime count of entries it already has)
             # onto the bounded deque snapshot. progress_offset is how many entries fell off
@@ -310,6 +382,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if key in payload and payload[key] not in (None, ''):
                     cfg['reward'][key] = float(payload[key])
             _apply_crane_types_to_cfg(cfg, payload)
+            _apply_restricted_zones_to_cfg(cfg, payload)
             cfg.setdefault('mappo', {})
             for key in ['gamma','gae_lambda','actor_lr','critic_lr','clip_eps','entropy_coef','value_coef','max_grad_norm','update_epochs','minibatch_size','hidden_dim','eps_start','eps_end']:
                 if key in payload and payload[key] not in (None, ''):
@@ -390,6 +463,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if key in payload and payload[key] not in (None, ''):
                     cfg['reward'][key] = float(payload[key])
             _apply_crane_types_to_cfg(cfg, payload)
+            _apply_restricted_zones_to_cfg(cfg, payload)
             cfg.setdefault('mappo', {})
             for key in ['gamma','gae_lambda','actor_lr','critic_lr','clip_eps','entropy_coef','value_coef','max_grad_norm','update_epochs','minibatch_size','hidden_dim','eps_start','eps_end']:
                 if key in payload and payload[key] not in (None, ''):

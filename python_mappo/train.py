@@ -134,6 +134,18 @@ def run_one_episode(env, agent, ep, episodes, base, seed_runs, eps_start, eps_en
     """
     seed = base + ((ep - 1) % max(1, seed_runs))
     obs, masks, glob = env.reset(seed)
+    # Emit a small per-episode layout snapshot so the dashboard can preview what
+    # the policy is seeing right now (Option A — layout only, no schedule events).
+    # Init positions are captured here BEFORE step() starts mutating crane setup_x/y.
+    layout_payload = {
+        'ep': ep, 'seed': seed,
+        'cranes': [{'id': c.id, 'x': round(float(c.x), 3), 'y': round(float(c.y), 3), 'type': c.type} for c in env.cranes],
+        'lifts': [{'id': l.id, 'x': round(float(l.x), 3), 'y': round(float(l.y), 3)} for l in env.lifts],
+        'restrictedZones': [{'id': z.get('id'), 'x1': round(float(z['x1']), 3), 'y1': round(float(z['y1']), 3),
+                              'x2': round(float(z['x2']), 3), 'y2': round(float(z['y2']), 3)} for z in env.restricted_zones],
+        'craneRadius': float(env.crane_radius),
+    }
+    print(f"EPISODE_LAYOUT_JSON: {json.dumps(layout_payload)}", flush=True)
     transitions = []
     ep_reward = 0.0
     done = False

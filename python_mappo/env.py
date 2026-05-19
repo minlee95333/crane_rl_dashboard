@@ -122,6 +122,9 @@ class CraneSchedulingEnv:
             jitter = float(self.cfg.get('anchor_jitter', 5.0))
             anchor_zones = anchor.get('restrictedZones') or anchor.get('restricted_zones') or self.cfg.get('restricted_zones') or []
             self.restricted_zones = self._normalize_restricted_zones(anchor_zones)
+            random_zones = self._maybe_random_restricted_zones()
+            if random_zones is not None:
+                self.restricted_zones = random_zones
             self.nC = len(anchor_cranes); self.nL = len(anchor_lifts)
             self.cranes = []
             for i, c in enumerate(anchor_cranes):
@@ -145,6 +148,9 @@ class CraneSchedulingEnv:
                 self.lifts.append(Lift(str(l.get('id', f'L{i+1}')), x, y))
             return self.observe()
         self.restricted_zones = self._normalize_restricted_zones(self.cfg.get('restricted_zones') or self.cfg.get('restrictedZones') or [])
+        random_zones = self._maybe_random_restricted_zones()
+        if random_zones is not None:
+            self.restricted_zones = random_zones
         # Match browser generateScenario(): cranes and lifts are uniform in the
         # 0-100 site coordinate frame, inside [8, 92].
         self.cranes = []
@@ -170,6 +176,44 @@ class CraneSchedulingEnv:
             out.append({'id': str(z.get('id', f'RZ{i+1}')), 'type': 'rect',
                         'x1': min(x1, x2), 'y1': min(y1, y2), 'x2': max(x1, x2), 'y2': max(y1, y2)})
         return out
+
+    def _maybe_random_restricted_zones(self) -> Optional[List[Dict]]:
+        """If cfg.restricted_random.enabled is set, sample N rectangular zones using
+        the same seeded LCG that places cranes/lifts (self._rng), so the same seed
+        always produces the same zone layout — important for reproducible
+        seen/validation/unseen evaluation under domain randomization.
+
+        Returns None when randomization is off, so callers fall back to the static
+        cfg.restricted_zones block. Returns [] when on but count_max <= 0.
+        """
+        block = self.cfg.get('restricted_random') or {}
+        if not block.get('enabled'):
+            return None
+        try:
+            cmin = max(0, int(block.get('count_min', 1)))
+            cmax = max(cmin, int(block.get('count_max', cmin)))
+            wmin = max(0.5, float(block.get('width_min', 8.0)))
+            wmax = max(wmin, float(block.get('width_max', 20.0)))
+            hmin = max(0.5, float(block.get('height_min', 8.0)))
+            hmax = max(hmin, float(block.get('height_max', 20.0)))
+        except (TypeError, ValueError):
+            return None
+        if cmax <= 0:
+            return []
+        # Inclusive integer in [cmin, cmax]
+        n = cmin + int(self._rng() * (cmax - cmin + 1))
+        n = max(cmin, min(cmax, n))
+        site_lo, site_hi = 0.0, 100.0
+        zones: List[Dict] = []
+        for i in range(n):
+            w = self._rand(wmin, wmax)
+            h = self._rand(hmin, hmax)
+            # Clamp top-left so the rectangle stays inside [0, 100].
+            x1 = self._rand(site_lo, max(site_lo, site_hi - w))
+            y1 = self._rand(site_lo, max(site_lo, site_hi - h))
+            zones.append({'id': f'RZ{i+1}', 'type': 'rect',
+                          'x1': x1, 'y1': y1, 'x2': x1 + w, 'y2': y1 + h})
+        return zones
 
     def _point_in_restricted(self, x: float, y: float) -> bool:
         return any(z['x1'] <= x <= z['x2'] and z['y1'] <= y <= z['y2'] for z in self.restricted_zones)

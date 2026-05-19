@@ -137,6 +137,55 @@
         <button class="secondary" onclick="loadModelList()">모델 목록 새로고침</button>
       </div>
     </details>
+    <details class="section">
+      <summary>제한구역 (선택) <span class="hint">고정 영역 또는 매 에피소드 랜덤 생성</span></summary>
+      <p class="note">활성화하면 매 에피소드 시나리오에 제한구역이 포함됩니다. 크레인은 영역 밖에서만 스폰되고, 양중물 도달 경로는 visibility-graph 우회로 계산됩니다. 비활성화 시(체크 해제) 학습 시나리오에 제한구역이 없습니다. 단위: 현장 좌표 0~100.</p>
+      <div class="row" style="align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:6px;margin:0">
+          <input type="checkbox" id="trUseRestricted" onchange="updateRestrictedUI()" style="width:auto;margin:0">
+          <span>제한구역 사용</span>
+        </label>
+        <label style="margin:0">여유거리 clearance<input id="trRestrictedClearance" type="number" step="0.1" value="1.0" style="max-width:90px;margin-left:6px"></label>
+      </div>
+      <div class="row" style="align-items:center;gap:14px;margin-bottom:10px;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:6px;margin:0">
+          <input type="radio" name="trRestrictedMode" value="fixed" checked onchange="updateRestrictedUI()" style="width:auto;margin:0">
+          <span>고정 영역 (사용자 입력)</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;margin:0">
+          <input type="radio" name="trRestrictedMode" value="random" onchange="updateRestrictedUI()" style="width:auto;margin:0">
+          <span>매 에피소드 랜덤 생성</span>
+        </label>
+      </div>
+      <div id="trRestrictedFixedPanel">
+        <div class="row" style="align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+          <button class="secondary" style="flex:0 0 auto;width:auto;padding:6px 12px;font-size:12px" onclick="addRestrictedZoneRow()">+ 영역 추가</button>
+          <button class="secondary" style="flex:0 0 auto;width:auto;padding:6px 12px;font-size:12px" onclick="copyRestrictedFromPlan()">현장 배치에서 가져오기</button>
+        </div>
+        <div id="trRestrictedTableWrap" style="overflow-x:auto">
+          <table id="trRestrictedTable" style="width:100%;min-width:520px">
+            <thead><tr>
+              <th style="width:72px">ID</th>
+              <th>x1</th><th>y1</th><th>x2</th><th>y2</th>
+              <th style="width:60px"></th>
+            </tr></thead>
+            <tbody id="trRestrictedBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="trRestrictedRandomPanel" style="display:none">
+        <p class="note" style="margin:0 0 8px 0">에피소드 시드를 그대로 LCG에 흘려 사각형을 결정적으로 샘플링합니다 — 같은 시드는 같은 레이아웃을 다시 생성하므로 seen/validation/unseen 평가가 재현 가능합니다. 위치는 site 안에서 균일 분포.</p>
+        <div class="grid">
+          <label>갯수 min<input id="trRRCountMin" type="number" value="1" min="0"></label>
+          <label>갯수 max<input id="trRRCountMax" type="number" value="3" min="0"></label>
+          <label>가로 min<input id="trRRWidthMin" type="number" step="0.5" value="8"></label>
+          <label>가로 max<input id="trRRWidthMax" type="number" step="0.5" value="20"></label>
+          <label>세로 min<input id="trRRHeightMin" type="number" step="0.5" value="8"></label>
+          <label>세로 max<input id="trRRHeightMax" type="number" step="0.5" value="20"></label>
+        </div>
+      </div>
+      <p id="trRestrictedStatus" class="note" style="margin-top:6px">제한구역이 비어 있습니다.</p>
+    </details>
     <div class="grid" style="margin-top:12px">
       <button class="secondary" onclick="loadTrainingDefaults()">현재 config 불러오기</button>
       <button class="secondary" onclick="renderTrainingCommand()">실행 명령 미리보기</button>
@@ -169,6 +218,11 @@
         <div class="metric"><span>최근 makespan</span><b id="tgMakespan">-</b></div>
         <div class="metric"><span>최고 makespan</span><b id="tgBestMakespan">-</b></div>
         <div class="metric"><span>평균 완료율</span><b id="tgComplete">-</b></div>
+      </div>
+      <div class="chart-card" style="margin-top:12px">
+        <h3>현재 학습 중인 에피소드 <span id="trainPreviewLabel" style="font-size:12px;color:#94a3b8;font-weight:normal;margin-left:6px">-</span></h3>
+        <canvas id="trainEpisodePreview" width="520" height="360" style="display:block;background:#020617;border-radius:8px"></canvas>
+        <p class="note" style="margin-top:6px;font-size:11px">빨간 영역=제한구역, 회색 점=양중물, 컬러 원=크레인 초기 위치 + working radius. 2초마다 최신 에피소드로 갱신됩니다.</p>
       </div>
       <div class="chart-grid" style="margin-top:12px;display:grid;grid-template-columns:1fr;gap:12px">
         <div class="chart-card"><h3>Reward (학습)</h3><canvas id="trainRewardChart" width="520" height="240"></canvas></div>
@@ -587,7 +641,101 @@ function trainingPayload(){const p={
   if(selectedInitMode()==='resume'){const sel=$('trainInitModelPath'); if(sel && sel.value) p.initModelPath=sel.value;}
   if($('trEachEpisodeNew')?.checked && p.episodes) p.seed_runs=p.episodes;
   const ct=_buildCraneTypesPayload(); if(ct.crane_types) p.crane_types=ct.crane_types; if(ct.default_crane_type) p.default_crane_type=ct.default_crane_type;
+  const rz=_collectTrainRestrictedZones(); if(rz){ if(rz.zones) p.restricted_zones=rz.zones; if(rz.restricted_random) p.restricted_random=rz.restricted_random; if(rz.clearance!=null) p.restricted_clearance=rz.clearance; }
   return p;
+}
+// Restricted zones for the 강화학습 관리 tab. Kept separate from planRestrictedZones
+// so the user can pick different layouts for training vs. on-the-fly planning.
+let trRestrictedZones=[];
+function _nextRestrictedId(){const used=new Set(trRestrictedZones.map(z=>z.id)); for(let i=1;i<999;i++){const id=`RZ${i}`; if(!used.has(id)) return id;} return `RZ${Date.now()%1000}`;}
+function addRestrictedZoneRow(){trRestrictedZones.push({id:_nextRestrictedId(),x1:40,y1:40,x2:60,y2:60}); _refreshTrainRestrictedUI();}
+function removeRestrictedZoneRow(idx){trRestrictedZones.splice(idx,1); _refreshTrainRestrictedUI();}
+function copyRestrictedFromPlan(){
+  if(!Array.isArray(planRestrictedZones)||!planRestrictedZones.length){$('trRestrictedStatus').textContent='현장 배치 탭에 제한구역이 없습니다.'; return;}
+  trRestrictedZones=planRestrictedZones.map(z=>({id:z.id||_nextRestrictedId(),x1:+z.x1,y1:+z.y1,x2:+z.x2,y2:+z.y2}));
+  const tog=$('trUseRestricted'); if(tog && !tog.checked) tog.checked=true;
+  _refreshTrainRestrictedUI();
+  $('trRestrictedStatus').textContent=`현장 배치에서 ${trRestrictedZones.length}개 영역을 복사했습니다.`;
+}
+function _readTrRestrictedRow(tr){
+  const id=tr.querySelector('.trrz-id').value.trim()||_nextRestrictedId();
+  const x1=parseFloat(tr.querySelector('.trrz-x1').value);
+  const y1=parseFloat(tr.querySelector('.trrz-y1').value);
+  const x2=parseFloat(tr.querySelector('.trrz-x2').value);
+  const y2=parseFloat(tr.querySelector('.trrz-y2').value);
+  return {id, x1, y1, x2, y2};
+}
+function _syncTrRestrictedFromTable(){
+  const tbody=$('trRestrictedBody'); if(!tbody) return;
+  const rows=Array.from(tbody.querySelectorAll('tr'));
+  trRestrictedZones=rows.map(_readTrRestrictedRow);
+}
+function _refreshTrainRestrictedUI(){
+  const tbody=$('trRestrictedBody'); if(!tbody) return;
+  if(!trRestrictedZones.length){
+    tbody.innerHTML=`<tr><td colspan="6" style="padding:10px;color:#64748b;text-align:center">영역을 추가하거나 '현장 배치에서 가져오기'를 누르세요.</td></tr>`;
+  } else {
+    tbody.innerHTML=trRestrictedZones.map((z,i)=>`<tr>
+      <td><input class="trrz-id" value="${_escHtml(z.id)}" onchange="_syncTrRestrictedFromTable()" style="width:64px"></td>
+      <td><input class="trrz-x1" type="number" step="0.1" value="${+z.x1}" onchange="_syncTrRestrictedFromTable()"></td>
+      <td><input class="trrz-y1" type="number" step="0.1" value="${+z.y1}" onchange="_syncTrRestrictedFromTable()"></td>
+      <td><input class="trrz-x2" type="number" step="0.1" value="${+z.x2}" onchange="_syncTrRestrictedFromTable()"></td>
+      <td><input class="trrz-y2" type="number" step="0.1" value="${+z.y2}" onchange="_syncTrRestrictedFromTable()"></td>
+      <td><button class="secondary" style="padding:4px 10px;font-size:12px" onclick="removeRestrictedZoneRow(${i})">삭제</button></td>
+    </tr>`).join('');
+  }
+  updateRestrictedUI();
+}
+function _trRestrictedMode(){const r=document.querySelector('input[name="trRestrictedMode"]:checked'); return r?r.value:'fixed';}
+function updateRestrictedUI(){
+  const on=!!$('trUseRestricted')?.checked;
+  const mode=_trRestrictedMode();
+  const fixedPanel=$('trRestrictedFixedPanel'); const randomPanel=$('trRestrictedRandomPanel');
+  if(fixedPanel) fixedPanel.style.display=(mode==='fixed')?'block':'none';
+  if(randomPanel) randomPanel.style.display=(mode==='random')?'block':'none';
+  if(fixedPanel) fixedPanel.style.opacity=on?'1':'0.5';
+  if(randomPanel) randomPanel.style.opacity=on?'1':'0.5';
+  const cl=$('trRestrictedClearance'); if(cl) cl.disabled=!on;
+  document.querySelectorAll('input[name="trRestrictedMode"]').forEach(r=>{r.disabled=!on;});
+  ['trRRCountMin','trRRCountMax','trRRWidthMin','trRRWidthMax','trRRHeightMin','trRRHeightMax'].forEach(id=>{const el=$(id); if(el) el.disabled=!on;});
+  const st=$('trRestrictedStatus'); if(st){
+    if(!on) st.textContent='제한구역 비활성 상태입니다 (학습 시나리오에 포함되지 않음).';
+    else if(mode==='random'){
+      const cmin=+($('trRRCountMin')?.value||0), cmax=+($('trRRCountMax')?.value||0);
+      const wmin=+($('trRRWidthMin')?.value||0), wmax=+($('trRRWidthMax')?.value||0);
+      const hmin=+($('trRRHeightMin')?.value||0), hmax=+($('trRRHeightMax')?.value||0);
+      st.textContent=`랜덤 모드 활성: 매 에피소드 ${cmin}~${cmax}개 사각형 (가로 ${wmin}~${wmax}, 세로 ${hmin}~${hmax}) 을 시드로부터 결정적으로 생성합니다.`;
+    } else if(!trRestrictedZones.length) st.textContent='제한구역이 비어 있습니다 — 영역을 1개 이상 추가하세요.';
+    else st.textContent=`고정 모드 활성: ${trRestrictedZones.length}개 영역이 매 에피소드 동일하게 포함됩니다.`;
+  }
+}
+function _collectTrainRestrictedZones(){
+  if(!$('trUseRestricted')?.checked) return null;
+  const mode=_trRestrictedMode();
+  const cl=parseFloat($('trRestrictedClearance')?.value);
+  const clearance=Number.isFinite(cl)?cl:null;
+  if(mode==='random'){
+    const cmin=parseInt($('trRRCountMin')?.value,10);
+    const cmax=parseInt($('trRRCountMax')?.value,10);
+    const wmin=parseFloat($('trRRWidthMin')?.value);
+    const wmax=parseFloat($('trRRWidthMax')?.value);
+    const hmin=parseFloat($('trRRHeightMin')?.value);
+    const hmax=parseFloat($('trRRHeightMax')?.value);
+    const rr={enabled:true};
+    if(Number.isFinite(cmin)) rr.count_min=cmin;
+    if(Number.isFinite(cmax)) rr.count_max=cmax;
+    if(Number.isFinite(wmin)) rr.width_min=wmin;
+    if(Number.isFinite(wmax)) rr.width_max=wmax;
+    if(Number.isFinite(hmin)) rr.height_min=hmin;
+    if(Number.isFinite(hmax)) rr.height_max=hmax;
+    return {zones:null, restricted_random:rr, clearance};
+  }
+  _syncTrRestrictedFromTable();
+  const zones=trRestrictedZones
+    .map(z=>({id:String(z.id||'RZ').trim()||'RZ',x1:+z.x1,y1:+z.y1,x2:+z.x2,y2:+z.y2}))
+    .filter(z=>[z.x1,z.y1,z.x2,z.y2].every(Number.isFinite));
+  if(!zones.length) return null;
+  return {zones, clearance};
 }
 function updateInitModelUI(){const sel=$('trainInitModelPath'); if(!sel)return; sel.disabled = selectedInitMode()!=='resume';}
 let _modelCache=[];
@@ -645,10 +793,51 @@ async function saveModelLabel(btn){const tr=btn.closest('tr'); const path=tr.dat
 function setVal(id,v){if($(id)&&v!==undefined&&v!==null)$(id).value=v;}
 async function loadTrainingDefaults(){try{const r=await fetch('/api/config'); if(!r.ok)throw new Error(`HTTP ${r.status}`); const c=await r.json(); setVal('trEpisodes',c.train_episodes); setVal('trNumCranes',c.num_cranes); setVal('trNumLifts',c.num_lifts); setVal('trCandidateK',c.candidate_k); setVal('trBaseSeed',c.base_seed); setVal('trSeedRuns',c.seed_runs); setVal('trFixedDuration',c.fixed_duration); setVal('trSetupTime',c.setup_time); setVal('trCraneRadius',c.crane_radius); setVal('trSeenStart',c.seen_seed_start); setVal('trSeenCount',c.seen_seed_count); setVal('trValStart',c.validation_seed_start); setVal('trValCount',c.validation_seed_count); setVal('trUnseenStart',c.unseen_seed_start); setVal('trUnseenCount',c.unseen_seed_count); const rw=c.reward||{}; setVal('rwSingle',rw.r_single); setVal('rwAll',rw.r_all); setVal('rwSame',rw.r_same); setVal('rwIdle',rw.p_idle); setVal('rwSoft',rw.p_inter_soft); setVal('rwTime',rw.p_time); setVal('rwMove',rw.p_move);
   const ct=c.crane_types||{}; const defaultName=c.default_crane_type||''; const entries=Object.entries(ct); if(entries.length){_craneTypes=entries.map(([name,conf])=>({id:_newCraneTypeId(), name, isDefault:name===defaultName, reward:Object.fromEntries(Object.entries((conf||{}).reward||{}).map(([k,v])=>[k,String(v)]))})); if(!_craneTypes.some(t=>t.isDefault)) _craneTypes[0].isDefault=true; _saveCraneTypes(); renderCraneTypes();}
+  const rz=c.restricted_zones||c.restrictedZones; if(Array.isArray(rz)&&rz.length){trRestrictedZones=rz.map((z,i)=>({id:String(z.id||`RZ${i+1}`),x1:+(z.x1??z.x??0),y1:+(z.y1??z.y??0),x2:+(z.x2??((+z.x||0)+(+z.w||0))),y2:+(z.y2??((+z.y||0)+(+z.h||0)))})); const tog=$('trUseRestricted'); if(tog) tog.checked=true;} if(c.restricted_clearance!=null) setVal('trRestrictedClearance',c.restricted_clearance);
+  const rr=c.restricted_random||c.restrictedRandom; if(rr && typeof rr==='object'){if(rr.enabled){const tog=$('trUseRestricted'); if(tog) tog.checked=true; const radio=document.querySelector('input[name="trRestrictedMode"][value="random"]'); if(radio) radio.checked=true;} if(rr.count_min!=null) setVal('trRRCountMin',rr.count_min); if(rr.count_max!=null) setVal('trRRCountMax',rr.count_max); if(rr.width_min!=null) setVal('trRRWidthMin',rr.width_min); if(rr.width_max!=null) setVal('trRRWidthMax',rr.width_max); if(rr.height_min!=null) setVal('trRRHeightMin',rr.height_min); if(rr.height_max!=null) setVal('trRRHeightMax',rr.height_max);}
+  _refreshTrainRestrictedUI();
   $('trainStatus').textContent='현재 config를 대시보드 입력값으로 불러왔습니다.'; renderTrainingCommand();}catch(e){$('trainStatus').textContent=`config 로드 실패: ${e.message}. 서버로 열었는지 확인하세요.`;}}
 function renderTrainingCommand(){const p=trainingPayload(); const outdir=`python_mappo/dashboard_runs/run_YYYYMMDD_HHMMSS`; const cmd=`python3 -m python_mappo.train --config ${outdir}/config.yaml --episodes ${p.episodes} --outdir ${outdir} --validation-start ${p.validation_seed_start} --validation-count ${p.validation_seed_count} --unseen-start ${p.unseen_seed_start} --unseen-count ${p.unseen_seed_count}`; $('trainCommand').textContent=`보상함수: R = ${p.r_single}*complete + ${p.r_all}*allDone + ${p.r_same}*sameRadius + (${p.p_idle})*idle + (${p.p_inter_soft})*soft + (${p.p_time})*taskTime + (${p.p_move})*moveDistance\n\n${cmd}`;}
 let currentJobId=null, trainPollTimer=null, trainProgress=[];
-function resetTrainProgress(){trainProgress=[]; const p=$('trainProgressPanel'); if(p)p.style.display='none';}
+function resetTrainProgress(){trainProgress=[]; const p=$('trainProgressPanel'); if(p)p.style.display='none'; const cv=$('trainEpisodePreview'); if(cv){const ctx=cv.getContext('2d'); ctx.clearRect(0,0,cv.width,cv.height);} const lbl=$('trainPreviewLabel'); if(lbl) lbl.textContent='-';}
+function drawEpisodePreview(layout){
+  const cv=$('trainEpisodePreview'); if(!cv) return;
+  const ctx=cv.getContext('2d'); const W=cv.width, H=cv.height;
+  ctx.fillStyle='#020617'; ctx.fillRect(0,0,W,H);
+  // Site is 0..100 in both axes; map to canvas with a small inner margin.
+  const pad=14; const sx=v=>pad+(v/100)*(W-pad*2); const sy=v=>pad+(v/100)*(H-pad*2);
+  // Grid lines every 10 units for orientation.
+  ctx.strokeStyle='#1e293b'; ctx.lineWidth=1;
+  for(let g=0; g<=10; g++){
+    ctx.beginPath(); ctx.moveTo(sx(g*10), sy(0)); ctx.lineTo(sx(g*10), sy(100)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx(0), sy(g*10)); ctx.lineTo(sx(100), sy(g*10)); ctx.stroke();
+  }
+  // Restricted zones — translucent red rectangles with a dashed border.
+  (layout.restrictedZones||[]).forEach(z=>{
+    const x=sx(z.x1), y=sy(z.y1), w=sx(z.x2)-sx(z.x1), h=sy(z.y2)-sy(z.y1);
+    ctx.fillStyle='rgba(239,68,68,0.22)'; ctx.fillRect(x,y,w,h);
+    ctx.strokeStyle='#ef4444'; ctx.setLineDash([4,3]); ctx.lineWidth=1.5; ctx.strokeRect(x,y,w,h); ctx.setLineDash([]);
+    if(z.id){ctx.fillStyle='#fecaca'; ctx.font='10px monospace'; ctx.fillText(z.id, x+3, y+11);}
+  });
+  // Lifts — small gray dots.
+  ctx.fillStyle='#94a3b8';
+  (layout.lifts||[]).forEach(l=>{ctx.beginPath(); ctx.arc(sx(l.x), sy(l.y), 3, 0, Math.PI*2); ctx.fill();});
+  // Cranes — colored dots with working-radius circle.
+  const cr=+layout.craneRadius || 18;
+  (layout.cranes||[]).forEach((c,i)=>{
+    const color=craneColor(i);
+    ctx.strokeStyle=color; ctx.lineWidth=1; ctx.globalAlpha=0.45;
+    ctx.beginPath(); ctx.arc(sx(c.x), sy(c.y), Math.abs(sx(cr)-sx(0)), 0, Math.PI*2); ctx.stroke();
+    ctx.globalAlpha=1;
+    ctx.fillStyle=color; ctx.beginPath(); ctx.arc(sx(c.x), sy(c.y), 5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle='#e2e8f0'; ctx.font='11px monospace'; ctx.fillText(c.id, sx(c.x)+7, sy(c.y)-7);
+  });
+  // Header label.
+  const lbl=$('trainPreviewLabel'); if(lbl){
+    const nZ=(layout.restrictedZones||[]).length, nL=(layout.lifts||[]).length, nC=(layout.cranes||[]).length;
+    lbl.textContent=`ep ${layout.ep ?? '?'} · seed ${layout.seed ?? '?'} · ${nC}크레인 ${nL}양중 ${nZ}제한구역`;
+  }
+}
 function renderTrainProgress(progressTotal){
   const data=trainProgress; if(!data.length)return;
   $('trainProgressPanel').style.display='block';
@@ -695,6 +884,9 @@ async function launchCurriculumRun(){
     r_single:base.r_single, r_all:base.r_all, r_same:base.r_same, p_idle:base.p_idle, p_inter_soft:base.p_inter_soft, p_time:base.p_time, p_move:base.p_move,
     levels
   };
+  if(base.restricted_zones && base.restricted_zones.length){ payload.restricted_zones=base.restricted_zones; }
+  if(base.restricted_random){ payload.restricted_random=base.restricted_random; }
+  if(base.restricted_clearance!=null && (payload.restricted_zones || payload.restricted_random)){ payload.restricted_clearance=base.restricted_clearance; }
   try{
     const r = await fetch('/api/curriculum/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const data = await r.json();
@@ -718,6 +910,7 @@ async function pollTrainingStatus(){try{const sinceQ=`since=${trainProgress.leng
     // haven't changed, and re-running smoothSeries (O(n·w)) across the whole curve
     // on every 2s tick was the main poll-loop cost.
     if(trainProgress.length && newCount){renderTrainProgress(j.progressTotal||trainProgress.length);}
+    if(j.latestLayout){drawEpisodePreview(j.latestLayout);}
     $('trainStatus').textContent=`${j.jobId} · ${j.running?'실행 중':'종료'} · exit=${j.exitCode??'-'} · 진행 ${trainProgress.length}/${(trainProgress[trainProgress.length-1]||{}).totalEpisodes||'?'} ep · 결과=${j.resultPath}`;
     $('trainLog').textContent=(j.logTail||[]).join('\n') || j.command || '';
     if(!j.running){if(trainPollTimer){clearInterval(trainPollTimer);trainPollTimer=null;} if(j.resultExists){$('resultPath').value=j.resultPath; $('trainStatus').textContent += ' · 결과 경로를 불러오기 입력칸에 반영했습니다.';}}
@@ -727,7 +920,7 @@ function mean(arr,key){const vals=arr.map(x=>+x[key]).filter(Number.isFinite); r
 function smoothSeries(data,key,window=15){return data.map((d,i)=>{const a=data.slice(Math.max(0,i-window+1),i+1); return {ep:d.ep??i+1, value:mean(a,key), raw:+d[key]};}).filter(d=>Number.isFinite(d.value));}
 function drawLineChart(canvasId,series,opts={}){const cv=$(canvasId),ctx=cv.getContext('2d'),pad=34;ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle='#020617';ctx.fillRect(0,0,cv.width,cv.height);ctx.strokeStyle='#1e293b';ctx.lineWidth=1;for(let i=0;i<=4;i++){const y=pad+(cv.height-pad*1.6-pad)*i/4;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(cv.width-pad/2,y);ctx.stroke();} const flat=series.flatMap(s=>s.points.map(p=>p.value)).filter(Number.isFinite); if(!flat.length){ctx.fillStyle='#94a3b8';ctx.fillText('learningCurve 데이터가 없습니다.',pad,cv.height/2);return;} const minY=opts.minY??Math.min(...flat), maxY=opts.maxY??Math.max(...flat), span=Math.max(1e-6,maxY-minY); const maxX=Math.max(1,...series.flatMap(s=>s.points.map(p=>p.ep||1))); const x=v=>pad+(v-1)/Math.max(1,maxX-1)*(cv.width-pad*1.5); const y=v=>cv.height-pad-(v-minY)/span*(cv.height-pad*1.8); ctx.fillStyle='#94a3b8';ctx.fillText(fmt(minY,1),4,cv.height-pad);ctx.fillText(fmt(maxY,1),4,pad);ctx.fillText(`ep 1-${maxX}`,cv.width-92,cv.height-8); series.forEach((s,idx)=>{ctx.strokeStyle=s.color||craneColor(idx);ctx.lineWidth=2;ctx.beginPath();s.points.forEach((p,i)=>{if(i===0)ctx.moveTo(x(p.ep),y(p.value));else ctx.lineTo(x(p.ep),y(p.value));});ctx.stroke();ctx.fillStyle=s.color||craneColor(idx);ctx.fillText(s.label,pad+idx*130,16);});}
 function downloadCurrentEventsCsv(){const ev=currentPolicyResult?.events||[]; if(!ev.length)return; const rows=[['craneId','liftId','start','finish','radiusCenterX','radiusCenterY','liftX','liftY','actualLiftRadius','craneRadius','softInterference','hardMask']]; ev.forEach(e=>rows.push([e.craneId,e.liftId,e.start,e.finish,e.radiusCenterX,e.radiusCenterY,e.liftX,e.liftY,e.actualLiftRadius,e.craneRadius??e.dangerRadius??'',e.softConflict||0,e.hardMask||0])); const csv=rows.map(r=>r.map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pytorch_mappo_events.csv';a.click();URL.revokeObjectURL(url);}
-window.addEventListener('load',()=>{drawReplayFrame({},0); installPlanCanvasHandlers(); initPlanLayout(); loadModelList(); updateInitModelUI(); _loadCraneTypes(); renderCraneTypes(); updateSeedRunsUI(); ['trEpisodes','trBaseSeed','trValCount'].forEach(id=>{const el=$(id); if(el) el.addEventListener('input',()=>{if($('trEachEpisodeNew')?.checked) updateSeedRunsUI();});});});
+window.addEventListener('load',()=>{drawReplayFrame({},0); installPlanCanvasHandlers(); initPlanLayout(); loadModelList(); updateInitModelUI(); _loadCraneTypes(); renderCraneTypes(); updateSeedRunsUI(); _refreshTrainRestrictedUI(); ['trEpisodes','trBaseSeed','trValCount'].forEach(id=>{const el=$(id); if(el) el.addEventListener('input',()=>{if($('trEachEpisodeNew')?.checked) updateSeedRunsUI();});});});
 </script>
 </body>
 </html>
